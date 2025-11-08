@@ -109,4 +109,36 @@ class PeriodController extends Controller
             'correlation_id' => $correlationId,
         ]);
     }
+
+    public function report(AccountingPeriod $period): JsonResponse
+    {
+        $period->load('periodAggregates.account');
+
+        $aggregates = $period->periodAggregates->map(function ($aggregate) {
+            return [
+                'account_code' => $aggregate->account->code,
+                'account_name' => $aggregate->account->name,
+                'opening_balance' => (float) $aggregate->opening_balance,
+                'debit_total' => (float) $aggregate->debit_total,
+                'credit_total' => (float) $aggregate->credit_total,
+                'closing_balance' => (float) $aggregate->closing_balance,
+            ];
+        });
+
+        $openingTotal = $period->periodAggregates->sum('opening_balance');
+        $debitTotal = $period->periodAggregates->sum('debit_total');
+        $creditTotal = $period->periodAggregates->sum('credit_total');
+        $closingTotal = $period->periodAggregates->sum('closing_balance');
+
+        return response()->json([
+            'period_id' => $period->period_code,
+            'status' => $period->status,
+            'opening_total' => (float) $openingTotal,
+            'debit_total' => (float) $debitTotal,
+            'credit_total' => (float) $creditTotal,
+            'closing_total' => (float) $closingTotal,
+            'difference' => (float) round($debitTotal - $creditTotal, 4),
+            'aggregates' => $aggregates,
+        ]);
+    }
 }

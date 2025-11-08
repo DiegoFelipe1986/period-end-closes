@@ -10,4 +10,5 @@ Route::get('/', function () {
 Route::prefix('api')->group(function () {
     Route::post('/periods/{period}/close', [PeriodController::class, 'close']);
     Route::post('/periods/{period}/reopen', [PeriodController::class, 'reopen']);
+    Route::get('/periods/{period}/report', [PeriodController::class, 'report']);
 });
