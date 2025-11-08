@@ -2,6 +2,9 @@
 
 namespace App\Services\Accounting;
 
+use App\Events\Accounting\JournalEntryReversed;
+use App\Events\Accounting\PeriodFailed;
+use App\Events\Accounting\PeriodStateChanged;
 use App\Exceptions\PeriodClosingException;
 use App\Models\Domain\Accounting\AccountingPeriod;
 use App\Models\Domain\Accounting\AuditLog;
@@ -187,7 +190,7 @@ class PeriodClosingService
 
     protected function log(AccountingPeriod $period, string $event, string $severity, ?string $correlationId = null, array $payload = []): void
     {
-        AuditLog::query()->create([
+        $record = AuditLog::query()->create([
             'accounting_period_id' => $period->id,
             'event' => $event,
             'severity' => $severity,
@@ -195,6 +198,21 @@ class PeriodClosingService
             'payload' => $payload,
             'emitted_at' => now(),
         ]);
+
+        $context = $payload + [
+            'severity' => $severity,
+            'audit_log_id' => $record->id,
+        ];
+
+        if ($event === 'period.failed') {
+            event(new PeriodFailed($period->fresh(), $payload['message'] ?? 'Period closing failed.', $correlationId, $context));
+
+            return;
+        }
+
+        if (str_starts_with($event, 'period.')) {
+            event(new PeriodStateChanged($period->fresh(), $event, $correlationId, $context));
+        }
     }
 
     public function reopen(
@@ -285,6 +303,8 @@ class PeriodClosingService
             'reversal_entry_id' => $reversal->id,
             'actor_id' => $actorId,
         ]);
+
+        event(new JournalEntryReversed($period->fresh(), $entry->fresh(), $reversal->fresh(), $actorId, $correlationId));
 
         return $reversal;
     }

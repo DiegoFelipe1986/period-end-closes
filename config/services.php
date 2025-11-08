@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'notifications' => [
+        'endpoint' => env('NOTIFICATIONS_ENDPOINT'),
+    ],
+
 ];
