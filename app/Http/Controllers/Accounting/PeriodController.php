@@ -19,7 +19,7 @@ class PeriodController extends Controller
         PeriodClosingService $service
     ): JsonResponse {
         $data = $request->validated();
-        $actorId = $data['actor_id'] ?? null;
+        $actorId = $data['actor_id'] ?? $request->user()?->id;
         $correlationId = $data['correlation_id'] ?? (string) Str::uuid();
 
         try {
@@ -73,7 +73,7 @@ class PeriodController extends Controller
         PeriodClosingService $service
     ): JsonResponse {
         $data = $request->validated();
-        $actorId = $data['actor_id'] ?? null;
+        $actorId = $data['actor_id'] ?? $request->user()?->id;
         $correlationId = $data['correlation_id'] ?? (string) Str::uuid();
 
         try {

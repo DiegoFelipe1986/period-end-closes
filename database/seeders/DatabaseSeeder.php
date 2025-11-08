@@ -20,9 +20,22 @@ class DatabaseSeeder extends Seeder
             SalesSeeder::class,
         ]);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        User::updateOrCreate(
+            ['email' => 'test@example.com'],
+            [
+                'name' => 'Test User',
+                'password' => bcrypt('password'),
+                'role' => User::ROLE_FINANCE_CONTROLLER,
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'approver@example.com'],
+            [
+                'name' => 'Approver User',
+                'password' => bcrypt('password'),
+                'role' => User::ROLE_FINANCE_APPROVER,
+            ]
+        );
     }
 }
