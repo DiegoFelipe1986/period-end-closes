@@ -56,6 +56,19 @@ class AccountingPeriod extends Model
         'retry_count' => 'integer',
     ];
 
+    public function getRouteKeyName(): string
+    {
+        return 'period_code';
+    }
+
+    public function isClosable(): bool
+    {
+        return in_array($this->status, [
+            self::STATUS_OPEN,
+            self::STATUS_FAILED,
+        ], true);
+    }
+
     public function journalEntries(): HasMany
     {
         return $this->hasMany(JournalEntry::class);
