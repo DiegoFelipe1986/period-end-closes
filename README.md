@@ -100,8 +100,3 @@ Feature coverage:
 
 - `scripts/demo_workflow.sh`: interactive, end-to-end walkthrough
 
-## Next Steps (optional)
-
-- Add design docs & diagrams under `docs/`
-- Provide Docker/CI pipelines if required
-- Extend listeners to push metrics (Prometheus/Grafana) or real notification channels
