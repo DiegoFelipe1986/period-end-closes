@@ -1,59 +1,107 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Period-End Accounting Closure
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel implementation of the “Period-End Closing (Sales → Accounting)” challenge. The system automates the monthly closing workflow, synchronizes Sales movements, enforces a state machine (Validate → Aggregate → Lock → Publish), supports controlled reopening, reporting, and observability.
 
-## About Laravel
+## Requirements
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- PHP 8.2+
+- Composer 2.x
+- PostgreSQL 13+
+- Optional: Redis (for async queues)
+- `jq` (required by the demo script)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Quick Setup
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+# Update PostgreSQL credentials in .env
+php artisan migrate --seed
+```
 
-## Learning Laravel
+Seeders provide:
+- Accounting period `2025-10`
+- Chart of accounts (1100 Cash, 1200 A/R, 4100 Revenue)
+- Example invoice & receipt
+- Users:
+  - `test@example.com` (finance controller)
+  - `approver@example.com` (finance approver)
+  - password: `password`
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Interactive Demo (recommended)
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+With `php artisan serve` running at `http://127.0.0.1:8000`, execute:
 
-## Laravel Sponsors
+```bash
+./scripts/demo_workflow.sh
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+The script guides you through:
+1. `php artisan sales:sync`
+2. POST `/api/periods/{period}/close`
+3. GET `/api/periods/{period}/report`
+4. POST `/api/periods/{period}/reopen`
 
-### Premium Partners
+It pauses between steps and aborts if the period does not reach the expected status.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Manual Endpoint Walkthrough
 
-## Contributing
+```bash
+# 1. Ingest/incrementally sync Sales movements
+php artisan sales:sync
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# 2. Close the period (finance controller role)
+curl -u test@example.com:password \
+  -H "Accept: application/json" \
+  -X POST http://127.0.0.1:8000/api/periods/2025-10/close
 
-## Code of Conduct
+# 3. Retrieve the trial balance report
+curl -u test@example.com:password \
+  -H "Accept: application/json" \
+  http://127.0.0.1:8000/api/periods/2025-10/report
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+# 4. Reopen the period (finance approver role)
+curl -u approver@example.com:password \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"Late adjustment"}' \
+  -X POST http://127.0.0.1:8000/api/periods/2025-10/reopen
+```
 
-## Security Vulnerabilities
+Authentication is Basic Auth plus the `role` middleware. `/api` routes are exempt from CSRF to ease CLI testing.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Architecture Overview
 
-## License
+- `SalesSyncService`: idempotent ingestion of invoices/receipts into immutable journal entries
+- `PeriodClosingService`: validates → aggregates → locks → publishes, carries balances forward, and supports controlled reopening
+- `period_aggregates`: materialized balances per account/dimension
+- `audit_logs`: append-only audit trail; events dispatched for metrics/notifications
+- Security: role-based access (`EnsureRole`), controller vs approver flows
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Automated Tests
+
+```bash
+php artisan test
+```
+
+Feature coverage:
+- Successful closing and aggregate creation
+- Controlled reopening with reversal entries
+- Role enforcement for protected endpoints
+
+## Environment Variables
+
+- `NOTIFICATIONS_ENDPOINT`: optional external service for notifications listener
+- `DB_*`: PostgreSQL connection settings
+- `QUEUE_CONNECTION`: defaults to `sync`; switch to `database` + run `php artisan queue:work` for async listeners
+
+## Utilities
+
+- `scripts/demo_workflow.sh`: interactive, end-to-end walkthrough
+
+## Next Steps (optional)
+
+- Add design docs & diagrams under `docs/`
+- Provide Docker/CI pipelines if required
+- Extend listeners to push metrics (Prometheus/Grafana) or real notification channels

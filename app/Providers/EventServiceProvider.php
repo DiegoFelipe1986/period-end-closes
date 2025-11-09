@@ -7,37 +7,23 @@ use App\Events\Accounting\PeriodFailed;
 use App\Events\Accounting\PeriodStateChanged;
 use App\Listeners\Accounting\RecordAccountingMetrics;
 use App\Listeners\Accounting\SendAccountingEventNotification;
-use Illuminate\Support\Facades\Event;
-use Illuminate\Support\ServiceProvider;
+use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 
 class EventServiceProvider extends ServiceProvider
 {
-    /**
-     * Register services.
-     */
-    public function register(): void
-    {
-        //
-    }
-
-    /**
-     * Bootstrap services.
-     */
-    public function boot(): void
-    {
-        Event::listen(PeriodStateChanged::class, [
+    /** @var array<class-string, array<int, class-string>> */
+    protected $listen = [
+        PeriodStateChanged::class => [
             RecordAccountingMetrics::class,
             SendAccountingEventNotification::class,
-        ]);
-
-        Event::listen(PeriodFailed::class, [
+        ],
+        PeriodFailed::class => [
             RecordAccountingMetrics::class,
             SendAccountingEventNotification::class,
-        ]);
-
-        Event::listen(JournalEntryReversed::class, [
+        ],
+        JournalEntryReversed::class => [
             RecordAccountingMetrics::class,
             SendAccountingEventNotification::class,
-        ]);
-    }
+        ],
+    ];
 }

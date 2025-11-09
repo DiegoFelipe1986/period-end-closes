@@ -37,7 +37,7 @@ class PeriodController extends Controller
             return response()->json([
                 'period_id' => $period->period_code,
                 'status' => AccountingPeriod::STATUS_FAILED,
-                'message' => 'Ocurrió un error inesperado durante el cierre.',
+                'message' => 'An unexpected error occurred during closing.',
                 'correlation_id' => $correlationId,
             ], 500);
         }

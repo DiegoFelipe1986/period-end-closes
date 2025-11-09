@@ -128,11 +128,13 @@ class PeriodClosingService
             ->orderByDesc('start_date')
             ->first();
 
-        $perAccount = $period->journalEntryLines()
-            ->select('account_id')
-            ->selectRaw('SUM(debit) as debit_total')
-            ->selectRaw('SUM(credit) as credit_total')
-            ->groupBy('account_id')
+        $perAccount = DB::table('journal_entry_lines as jel')
+            ->join('journal_entries as je', 'je.id', '=', 'jel.journal_entry_id')
+            ->select('jel.account_id')
+            ->selectRaw('SUM(jel.debit) as debit_total')
+            ->selectRaw('SUM(jel.credit) as credit_total')
+            ->where('je.accounting_period_id', $period->id)
+            ->groupBy('jel.account_id')
             ->get();
 
         $perAccount->each(function ($row) use ($period, $previousPeriod, $created) {
